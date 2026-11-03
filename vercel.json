@@ -1,6 +1,6 @@
 {
   "outputDirectory": "site",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && node .salesbrain/tag-analytics.mjs",
   "framework": null,
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
