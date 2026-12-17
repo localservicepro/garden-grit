@@ -14,6 +14,7 @@ const suburbs = D('suburbs.json');
 const reviews = D('reviews.json');
 const posts = D('posts.json').sort((a, b) => b.date.localeCompare(a.date));
 const redirects = D('redirects-source.json').map;
+const leadForm = D('lead-form.json'); // Sales Brain lead endpoint: the quote form posts here and Sales Brain puts the lead into the CRM
 /* Staged release: pages above the current stage are built and in the sitemap but not linked anywhere. */
 const release = D('release.json');
 const STAGE = Number(process.env.RELEASE_STAGE || release.stage);
@@ -109,7 +110,6 @@ ${preload}
 <link rel="stylesheet" href="/assets/css/tokens.css">
 <link rel="stylesheet" href="/assets/css/main.css">
 <script>document.documentElement.classList.remove('no-js')</script>
-<script src="${biz.trackingScript}" data-tracking-id="${biz.trackingId}" async></script>
 ${[businessSchema(), ...schema].map(s => `<script type="application/ld+json">${JSON.stringify(s)}</script>`).join('\n')}
 </head>`;
 }
@@ -227,8 +227,10 @@ const serviceCards = (list = visServices) => `<div class="grid grid--3">${list.m
   <div class="card__body"><span class="where">${esc(s.descriptor)}</span><h3>${esc(s.name)}</h3><p>${esc(s.card)}</p><span class="link-arrow">Learn more ${I.arrow}</span></div>
 </a>`).join('')}</div>`;
 
-const quoteForm = (title = 'Request a free quote') => `
-<form class="form" name="quote" id="quote" method="post" action="/api/quote" novalidate>
+const quoteForm = (title = 'Request a free quote', sourcePage = '/') => `
+<form class="form" name="quote" id="quote" method="post" action="${esc(leadForm.action)}" enctype="multipart/form-data">
+  <input type="hidden" name="source_page" value="${esc(sourcePage)}">
+  <input type="hidden" name="redirect" value="${esc(BASE + leadForm.thank_you)}">
   <h3>${esc(title)}</h3>
   <p class="muted small" style="margin:0">Tell Emma about the job and she will call or email to arrange a time to look at the garden.</p>
   <div class="row row--2">
@@ -242,7 +244,7 @@ const quoteForm = (title = 'Request a free quote') => `
   </div>
   <div class="field"><label for="f-service">Service needed <span class="req" aria-hidden="true">*</span></label><select id="f-service" name="service_needed" required><option value="">Select a service…</option><option>Turf Installation</option><option>Hedge Pruning &amp; Trimming</option><option>Garden Clean Up</option><option>Landscaping &amp; Landscape Design</option><option>Tree Pruning</option><option>Other</option></select></div>
   <div class="field"><label for="f-notes">Job notes</label><textarea id="f-notes" name="job_notes" placeholder="What needs doing, roughly how big the area is, and any access notes"></textarea></div>
-  <div class="hp" aria-hidden="true"><label>Leave this field empty <input type="text" name="company" tabindex="-1" autocomplete="off"></label></div>
+  <div class="hp" aria-hidden="true"><label>Leave this field empty <input type="text" name="${esc(leadForm.honeypot)}" tabindex="-1" autocomplete="off"></label></div>
   <button class="btn btn--primary btn--block" type="submit">Send my quote request ${I.arrow}</button>
   <p class="consent">By sending this form you agree to Garden Grit contacting you about your enquiry. No spam, no newsletters.</p>
 </form>`;
@@ -395,7 +397,7 @@ ${faqBlock(faqs, 'Questions people ask before booking')}
 <section class="section" id="contact">
   <div class="wrap">
     <div class="section-head reveal"><p class="eyebrow">Get in touch</p><h2>Get a quote for landscaping in Adelaide's east</h2>${rule()}<p class="lede">Call Emma or send the form for landscaping, garden maintenance, pruning, turf or irrigation anywhere in Adelaide's east. Quotes are free and follow a quick look at the garden.</p></div>
-    <div class="contact"><div class="reveal">${quoteForm()}</div><div class="reveal">${napBlock()}</div></div>
+    <div class="contact"><div class="reveal">${quoteForm(undefined, '/')}</div><div class="reveal">${napBlock()}</div></div>
   </div>
 </section>`;
   const schema = [
@@ -532,7 +534,7 @@ function contactPage() {
   const body = `
 ${pageHero({ eyebrow: 'Contact', h1: 'Contact Garden Grit for a Free Quote', lede: 'Call, text or send the form. Emma replies to most enquiries the same day and arranges a time to look at the garden before quoting.', crumbs: [['Home', '/'], ['Contact', '/contact/']], cta: false })}
 <section class="section">
-  <div class="wrap contact"><div class="reveal">${quoteForm()}</div><div class="reveal">${napBlock()}</div></div>
+  <div class="wrap contact"><div class="reveal">${quoteForm(undefined, '/contact/')}</div><div class="reveal">${napBlock()}</div></div>
 </section>`;
   return page({ title: 'Contact Garden Grit | Landscaping Quotes Norwood SA', desc: 'Call 0422 172 452 or send the form for a free landscaping or gardening quote from Garden Grit, a qualified horticulturist based in Norwood, Adelaide.', url: '/contact/', body,
     schema: [breadcrumbSchema([['Home', '/'], ['Contact', '/contact/']])] });
@@ -612,10 +614,6 @@ for (const [u] of urls) { const h = fs.readFileSync(path.join(SITE, u, 'index.ht
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, p]) => `  <url><loc>${BASE}/${u}</loc><lastmod>${TODAY}</lastmod><priority>${p.toFixed(1)}</priority></url>`).join('\n')}\n</urlset>\n`);
 write('robots.txt', `User-agent: *\nAllow: /\nDisallow: /thank-you/\nDisallow: /api/\n\nSitemap: ${BASE}/sitemap.xml\n`);
 
-// Vercel function (repo-root /api) so the quote form lands on /thank-you/ even with JS off. The CRM tracking script captures the submission client-side.
-fs.mkdirSync(path.join(root, 'api'), { recursive: true });
-fs.writeFileSync(path.join(root, 'api/quote.js'), `// Garden Grit quote form: the GHL tracking script captures the fields in the browser; this just lands the visitor on the thank-you page.\nmodule.exports = (req, res) => { res.statusCode = 303; res.setHeader('Location', '/thank-you/'); res.end(); };\n`);
-
 // vercel.json: clean URLs, old Wix 301s, security + cache headers
 const vercel = {
   $schema: 'https://openapi.vercel.sh/vercel.json',
@@ -627,7 +625,8 @@ const vercel = {
     { source: '/thank-you/', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }
   ]
 };
-fs.writeFileSync(path.join(root, 'vercel.json'), JSON.stringify(Object.assign({ outputDirectory: 'site', buildCommand: 'npm run build', framework: null }, vercel), null, 2) + '\n');
+const prevVercel = fs.existsSync(path.join(root, 'vercel.json')) ? JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')) : {};
+fs.writeFileSync(path.join(root, 'vercel.json'), JSON.stringify(Object.assign({ outputDirectory: 'site', buildCommand: prevVercel.buildCommand || 'npm run build', framework: null }, vercel), null, 2) + '\n');
 fs.writeFileSync(path.join(root, 'data/generated-images.json'), JSON.stringify(generated.map(f => ({ file: f, source: 'Higgsfield gpt_image_2_5', reason: 'no client photo for irrigation' })), null, 2) + '\n');
 
 console.log(`built ${urls.length + 2} pages → site/ (release stage ${STAGE}: ${urls.filter(([u]) => visible('/' + u)).length} linked, ${urls.filter(([u]) => !visible('/' + u)).length} live but unlinked, all in sitemap)`);

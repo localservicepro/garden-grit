@@ -1,0 +1,9 @@
+{
+  "action": "https://app.salesbrain.com.au/api/lead/4662826a-4660-479e-8613-358267fda3a1",
+  "method": "POST",
+  "enctype": "multipart/form-data",
+  "honeypot": "_hp_url",
+  "redirect_field": "redirect",
+  "thank_you": "/thank-you/",
+  "thank_you_name_param": "name"
+}

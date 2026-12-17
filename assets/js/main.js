@@ -72,9 +72,9 @@
     } else { load(); }
   });
 
-  /* Quote form: prefill service from ?service=, basic validation, then hand off.
-     The CRM tracking script captures the submission; the form posts to Netlify Forms
-     as a backup copy and the browser lands on /thank-you/. */
+  /* Quote form: prefill service from ?service=, basic validation, then send it to the
+     Sales Brain lead endpoint (the form's action), which puts the lead into the CRM.
+     Without JS the plain post lands on /thank-you/ via the hidden redirect field. */
   var form = document.querySelector('form[name="quote"]');
   if (form) {
     try {
@@ -86,6 +86,15 @@
       if (!form.checkValidity()) { e.preventDefault(); form.reportValidity(); return; }
       var btn = form.querySelector('button[type="submit"]');
       if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+      if (!window.fetch || !window.FormData || form.dataset.sent) return;
+      e.preventDefault();
+      var fd = new FormData(form);
+      var first = String(fd.get('full_name') || '').trim().split(/\s+/)[0] || '';
+      try { sessionStorage.setItem('lead_name', first); } catch (err) {}
+      var done = function () { location.href = '/thank-you/' + (first ? '?name=' + encodeURIComponent(first) : ''); };
+      fetch(form.action, { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); done(); })
+        .catch(function () { form.dataset.sent = '1'; HTMLFormElement.prototype.submit.call(form); });
     });
   }
 

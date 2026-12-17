@@ -3,10 +3,9 @@
 Plain HTML generated from JSON. No framework. `site/` is the deployable output and is committed, so Vercel can serve it with or without running the build.
 
 ```
-data/            ← edit these: business.json (NAP, socials, tracking id), services.json, posts.json, suburbs.json, reviews.json, redirects-source.json
+data/            ← edit these: business.json (NAP, socials), lead-form.json (Sales Brain lead endpoint), services.json, posts.json, suburbs.json, reviews.json, redirects-source.json
 assets/          ← css (tokens.css = brand palette/type, main.css), js (main.js nav/reveal/form, map.js animated service-area map), fonts, img (src/ holds originals)
 scripts/         ← build.js (pages, schema, sitemap, vercel.json), images.js (WebP sizes), icons.js (hand-drawn SVG icon set)
-api/quote.js     ← Vercel function: 303 → /thank-you/ after the form posts (the GHL tracking script captures the submission in the browser)
 site/            ← GENERATED output
 vercel.json      ← outputDirectory, clean URLs, 301s from the old Wix URLs, security + cache headers
 ```
@@ -40,9 +39,9 @@ vercel.json      ← outputDirectory, clean URLs, 301s from the old Wix URLs, se
 - Stage 2: Services index, Tree Pruning, Turf Installation, Irrigation, Service Areas
 - Stage 3: Advice index and the four posts
 
-## Form → GHL
+## Form → CRM (via Sales Brain)
 
-`<form name="quote" method="post" action="/api/quote">` with field names `full_name, email, phone, property_address, property_size, service_needed, job_notes`. Service dropdown: Turf Installation, Hedge Pruning & Trimming, Garden Clean Up, Landscaping & Landscape Design, Tree Pruning, Other. The tracking script (`data-tracking-id` in `data/business.json`) is in the `<head>` of every page. After submit the visitor lands on `/thank-you/` (noindex).
+`<form name="quote" method="post" enctype="multipart/form-data">` posts to the Sales Brain lead endpoint in `data/lead-form.json` (`action`). Sales Brain saves the lead and puts it into the client's GoHighLevel through its own connection (fields mapped, Lead Source set). Field names `full_name, email, phone, property_address, property_size, service_needed, job_notes`, plus hidden `source_page` (page path) and `redirect` (absolute `/thank-you/` URL), and the honeypot `_hp_url`. Service dropdown: Turf Installation, Hedge Pruning & Trimming, Garden Clean Up, Landscaping & Landscape Design, Tree Pruning, Other. With JS, `assets/js/main.js` sends the same FormData with `fetch` (`Accept: application/json`) and goes to `/thank-you/?name=<first name>`; on a network error it falls back to a normal post. Without JS the endpoint redirects to `/thank-you/`. No CRM tracking script, form embed or `/api` function: each enquiry reaches the CRM once, through Sales Brain.
 
 ## Service-area map
 
